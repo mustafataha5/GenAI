@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>GenAI Playground</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+
+    <script defer src="{{ url_for('static', filename='script.js') }}"></script>
+</head>
+
+<body>
+
+    <main class="container">
+
+        <!-- Application header -->
+        <header class="app-header">
+
+            <div class="badge">
+                AI Workspace
+            </div>
+
+            <h1>GenAI Playground</h1>
+
+            <p class="subtitle">
+                Experiment with language models and generate
+                responses in real time.
+            </p>
+
+        </header>
+
+        <!-- Generation form -->
+        <form id="prompt-form">
+
+            <!-- Dynamic model selection -->
+            <div class="field-group">
+
+                <div class="label-row">
+
+                    <label for="model">
+                        AI Model
+                    </label>
+
+                    <span id="model-info" class="model-info" aria-live="polite" hidden></span>
+
+                </div>
+
+                <select id="model" name="model" aria-describedby="model-info" required disabled>
+                    <option value="">
+                        Loading models...
+                    </option>
+                </select>
+
+                <div id="model-error" class="model-error" role="alert" hidden></div>
+
+                <button type="button" id="retry-btn" class="secondary-btn" hidden>
+                    Retry loading models
+                </button>
+
+            </div>
+            <!-- Generation settings -->
+            <section class="settings-panel">
+
+                <div class="settings-header">
+
+                    <h2>Generation Settings</h2>
+
+                    <button type="button" id="reset-settings" class="secondary-btn">
+                        Reset defaults
+                    </button>
+
+                </div>
+
+                <!-- Basic settings -->
+                <div class="settings-grid">
+
+                    <!-- Temperature -->
+                    <div class="setting-group">
+
+                        <div class="setting-label">
+
+                            <label for="temperature">
+                                Temperature
+                            </label>
+
+                            <output id="temperature-value" for="temperature" class="setting-value">
+                                0.3
+                            </output>
+
+                        </div>
+
+                        <input type="range" id="temperature" min="0" max="2" step="0.1" value="0.3">
+
+                        <div class="range-labels">
+                            <span>Consistent</span>
+                            <span>Creative</span>
+                        </div>
+
+                    </div>
+
+                    <!-- Maximum output tokens -->
+                    <div class="setting-group">
+
+                        <label for="num-predict">
+                            Max output tokens
+                        </label>
+
+                        <input type="number" id="num-predict" min="1" max="4096" step="1" value="300" required>
+
+                        <small>
+                            Maximum number of generated tokens.
+                        </small>
+
+                    </div>
+
+                </div>
+
+                <!-- Advanced settings -->
+                <details class="advanced-settings">
+
+                    <summary>Advanced settings</summary>
+
+                    <div class="settings-grid">
+
+                        <!-- Context window -->
+                        <div class="setting-group">
+
+                            <label for="num-ctx">
+                                Context window
+                            </label>
+
+                            <select id="num-ctx">
+
+                                <option value="2048">2,048 tokens</option>
+
+                                <option value="4096" selected>
+                                    4,096 tokens
+                                </option>
+
+                                <option value="8192">
+                                    8,192 tokens
+                                </option>
+
+                            </select>
+
+                            <small>
+                                Larger context windows require more memory.
+                            </small>
+
+                        </div>
+
+                        <!-- Top K -->
+                        <div class="setting-group">
+
+                            <label for="top-k">
+                                Top-K
+                            </label>
+
+                            <input type="number" id="top-k" min="1" max="100" value="40" required>
+
+                            <small>
+                                Limits candidate tokens.
+                            </small>
+
+                        </div>
+
+                        <!-- Top P -->
+                        <div class="setting-group">
+
+                            <div class="setting-label">
+
+                                <label for="top-p">
+                                    Top-P
+                                </label>
+
+                                <output id="top-p-value" for="top-p" class="setting-value">
+                                    0.90
+                                </output>
+
+                            </div>
+
+                            <input type="range" id="top-p" min="0.1" max="1" step="0.05" value="0.9">
+
+                            <small>
+                                Controls probability-based token selection.
+                            </small>
+
+                        </div>
+
+                        <!-- Repetition penalty -->
+                        <div class="setting-group">
+
+                            <div class="setting-label">
+
+                                <label for="repeat-penalty">
+                                    Repetition penalty
+                                </label>
+
+                                <output id="repeat-penalty-value" for="repeat-penalty" class="setting-value">
+                                    1.1
+                                </output>
+
+                            </div>
+
+                            <input type="range" id="repeat-penalty" min="1" max="2" step="0.1" value="1.1">
+
+                            <small>
+                                Higher values discourage repetition.
+                            </small>
+
+                        </div>
+
+                        <!-- Seed -->
+                        <div class="setting-group">
+
+                            <label for="seed">
+                                Seed
+                            </label>
+
+                            <input type="number" id="seed" min="0" max="2147483647" step="1" placeholder="Random">
+
+                            <small>
+                                Use a fixed seed for repeatable experiments.
+                            </small>
+
+                        </div>
+
+                    </div>
+
+                </details>
+
+            </section>
+            <!-- Prompt input -->
+            <div class="field-group">
+
+                <div class="label-row">
+
+                    <label for="prompt">
+                        Your Prompt
+                    </label>
+
+                    <span class="shortcut-hint">
+                        Ctrl + Enter to send
+                    </span>
+
+                </div>
+
+                <textarea id="prompt" name="prompt" rows="6" dir="auto" placeholder="Ask me anything..."
+                    required></textarea>
+
+            </div>
+
+            <!-- Generation controls -->
+            <div class="controls-bar">
+
+                <div class="stream-options">
+
+                    <label class="toggle-label" for="stream">
+
+                        <input type="checkbox" id="stream" name="stream" checked>
+
+                        <span class="toggle-switch" aria-hidden="true"></span>
+
+                        <span class="toggle-text">
+                            Stream response
+                        </span>
+
+                    </label>
+
+                    <small>
+                        Display the response as it is generated.
+                    </small>
+
+                </div>
+
+                <div class="action-buttons">
+
+                    <button type="button" id="stop-btn" class="stop-btn" hidden>
+                        Stop
+                    </button>
+
+                    <button type="submit" id="generate-btn" disabled>
+
+                        <span class="btn-spinner" aria-hidden="true"></span>
+
+                        <span class="btn-text">
+                            Generate
+                        </span>
+
+                    </button>
+
+                </div>
+
+            </div>
+
+        </form>
+
+        <!-- AI response -->
+        <section class="response-section" aria-labelledby="response-title">
+
+            <div class="response-header">
+
+                <div class="response-title">
+
+                    <h2 id="response-title">
+                        Response
+                    </h2>
+
+                    <span id="status-dot" class="status-dot" aria-hidden="true"></span>
+
+                    <span id="response-model" class="response-model" hidden></span>
+
+                </div>
+
+                <button type="button" id="copy-btn" class="secondary-btn" title="Copy response" disabled>
+                    Copy
+                </button>
+
+            </div>
+
+            <div id="response" class="is-empty" dir="auto" aria-busy="false">Your response will appear here.</div>
+
+            <div id="response-status" class="response-status" role="status" aria-live="polite"></div>
+
+        </section>
+
+    </main>
+
+</body>
+
+</html>
