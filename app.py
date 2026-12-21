@@ -12,7 +12,8 @@ from models import (
     MODELS,
     DEFAULT_MODEL,
     get_models,
-    generate_response
+    generate_response,
+    validate_options
 )
 
 
@@ -25,16 +26,22 @@ app = Flask(__name__)
 
 @app.get("/")
 def home():
+    """
+    Render the playground interface.
+    """
 
     return render_template("index.html")
 
 
 # ========================================
-# 2. Get supported models
+# 2. Get supported AI models
 # ========================================
 
 @app.get("/api/models")
 def list_models():
+    """
+    Return supported models and installation status.
+    """
 
     try:
 
@@ -73,10 +80,15 @@ def list_models():
 
 @app.post("/api/generate")
 def generate():
+    """
+    Generate an AI response using the selected model
+    and generation settings.
+    """
 
-    # Parse JSON body
+    # Read incoming JSON
     data = request.get_json(silent=True)
 
+    # Validate JSON structure
     if not isinstance(data, dict):
 
         return jsonify({
@@ -90,6 +102,8 @@ def generate():
 
     stream = data.get("stream", True)
 
+    options = data.get("options", {})
+
     # Validate prompt
     if not isinstance(prompt, str) or not prompt.strip():
 
@@ -97,32 +111,48 @@ def generate():
             "error": "Prompt is required"
         }), 400
 
-    # Validate model against supported models
+    # Validate supported model
     if not isinstance(model, str) or model not in MODELS:
 
         return jsonify({
             "error": "Unsupported AI model"
         }), 400
 
-    # Validate streaming mode
+    # Validate streaming option
     if not isinstance(stream, bool):
 
         return jsonify({
             "error": "Stream must be true or false"
         }), 400
 
+    # Validate generation settings
+    try:
+
+        options = validate_options(options)
+
+    except ValueError as error:
+
+        return jsonify({
+            "error": str(error)
+        }), 400
+
+    # Remove surrounding whitespace
     prompt = prompt.strip()
 
-    # Create AI response generator
+    # Create the response generator
     parts = generate_response(
         prompt=prompt,
         model=model,
-        stream=stream
+        stream=stream,
+        options=options
     )
 
     try:
 
+        # ----------------------------------------
         # Non-streaming response
+        # ----------------------------------------
+
         if not stream:
 
             result = "".join(parts)
@@ -132,6 +162,10 @@ def generate():
                 "model": model,
                 "response": result
             })
+
+        # ----------------------------------------
+        # Streaming response
+        # ----------------------------------------
 
         # Read first fragment before sending HTTP headers
         first_chunk = next(parts, None)
@@ -156,7 +190,7 @@ def generate():
 
     except requests.exceptions.HTTPError as error:
 
-        # Selected model is unavailable in Ollama
+        # Handle missing models
         if (
             error.response is not None
             and error.response.status_code == 404
@@ -180,18 +214,23 @@ def generate():
             "error": "AI generation failed"
         }), 502
 
+    # ----------------------------------------
     # Forward streaming response
+    # ----------------------------------------
+
     def stream_response():
 
         try:
 
+            # Send the first generated fragment
             yield first_chunk
 
+            # Forward remaining fragments
             yield from parts
 
         finally:
 
-            # Close the underlying generator
+            # Close generator and release resources
             parts.close()
 
     return Response(
