@@ -1,3 +1,7 @@
+import httpx
+from ollama import ResponseError
+from langchain_core.exceptions import OutputParserException
+from chains import build_chain
 import requests
 
 from flask import (
@@ -12,7 +16,6 @@ from models import (
     MODELS,
     DEFAULT_MODEL,
     get_models,
-    generate_response,
     validate_options
 )
 
@@ -139,82 +142,40 @@ def generate():
     # Remove surrounding whitespace
     prompt = prompt.strip()
 
-    # Create the response generator
-    parts = generate_response(
-        prompt=prompt,
-        model=model,
-        stream=stream,
-        options=options
-    )
+    mode = data.get("output_format", "text")
+    if mode not in ("text", "json"):
+        return jsonify(error="Choose text or json."), 400
 
+    # Validate the complete object before returning any structured output.
+    structured = mode == "json"
+    inputs = {"prompt": prompt}
     try:
+        chain = build_chain(model, options, structured)
+        if structured or not stream:
+            result = chain.invoke(inputs)
+            if structured:
+                result = result.model_dump()
+            return jsonify(prompt=prompt, model=model, response=result)
 
-        # ----------------------------------------
-        # Non-streaming response
-        # ----------------------------------------
-
-        if not stream:
-
-            result = "".join(parts)
-
-            return jsonify({
-                "prompt": prompt,
-                "model": model,
-                "response": result
-            })
-
-        # ----------------------------------------
-        # Streaming response
-        # ----------------------------------------
-
-        # Read first fragment before sending HTTP headers
-        first_chunk = next(parts, None)
-
+        parts = chain.stream(inputs)
+        # Some chat integrations start with an empty metadata chunk.
+        first_chunk = next((part for part in parts if part), None)
         if first_chunk is None:
+            return jsonify(error="The model returned no text."), 502
 
-            return jsonify({
-                "error": "The model returned no text"
-            }), 502
+    except httpx.TimeoutException:
+        return jsonify(error="Generation timed out."), 504
+    except (ConnectionError, httpx.ConnectError):
+        return jsonify(error="Cannot connect to Ollama."), 503
+    except ResponseError as error:
+        if error.status_code == 404:
+            return jsonify(error="Selected model is not installed."), 503
+        return jsonify(error="Ollama generation failed."), 502
+    except (ValueError, OutputParserException):
+        return jsonify(error="Invalid model output. Try increasing max output tokens."), 502
+    except (httpx.HTTPError, RuntimeError):
+        return jsonify(error="Generation failed."), 502
 
-    except requests.exceptions.Timeout:
-
-        return jsonify({
-            "error": "AI generation timed out"
-        }), 504
-
-    except requests.exceptions.ConnectionError:
-
-        return jsonify({
-            "error": "Cannot connect to Ollama"
-        }), 503
-
-    except requests.exceptions.HTTPError as error:
-
-        # Handle missing models
-        if (
-            error.response is not None
-            and error.response.status_code == 404
-        ):
-
-            return jsonify({
-                "error": "Selected model is not installed"
-            }), 503
-
-        return jsonify({
-            "error": "Ollama returned an error"
-        }), 502
-
-    except (
-        requests.exceptions.RequestException,
-        RuntimeError,
-        ValueError
-    ):
-
-        return jsonify({
-            "error": "AI generation failed"
-        }), 502
-
-    # ----------------------------------------
     # Forward streaming response
     # ----------------------------------------
 
@@ -249,4 +210,4 @@ def generate():
 # ========================================
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run()
