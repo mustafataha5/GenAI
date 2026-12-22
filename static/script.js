@@ -443,7 +443,7 @@ async function handleNonStreaming(response) {
     const data = await response.json();
 
     if (outputFormat.value === "json") {
-        responseBox.className = "";
+        responseBox.className = "is-json";
         responseBox.textContent = JSON.stringify(data.response, null, 2);
         return;
     }

@@ -829,3 +829,19 @@ option:disabled {
         font-size: 16px;
     }
 }
+
+/* Explain why JSON waits for validation and keep copied output readable. */
+#format-note {
+    display: block;
+    color: var(--text-muted);
+    margin-top: 8px;
+    font-size: 13px;
+}
+
+#response.is-json {
+    direction: ltr;
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 14px;
+    line-height: 1.65;
+    tab-size: 2;
+}
