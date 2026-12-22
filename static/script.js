@@ -11,6 +11,8 @@ const modelError = document.getElementById("model-error");
 
 // Prompt and streaming
 const promptInput = document.getElementById("prompt");
+const outputFormat = document.getElementById("output-format");
+const formatNote = document.getElementById("format-note");
 const streamBox = document.getElementById("stream");
 
 // Buttons
@@ -307,7 +309,8 @@ function setLoading(loading) {
 
     modelSelect.disabled = loading;
 
-    streamBox.disabled = loading;
+    outputFormat.disabled = loading;
+    syncFormat();
 
     resetSettingsBtn.disabled = loading;
 
@@ -439,6 +442,11 @@ async function handleNonStreaming(response) {
 
     const data = await response.json();
 
+    if (outputFormat.value === "json") {
+        responseBox.className = "";
+        responseBox.textContent = JSON.stringify(data.response, null, 2);
+        return;
+    }
     if (typeof data.response !== "string") {
 
         throw new Error("Invalid AI response.");
@@ -468,7 +476,7 @@ async function generateResponse(event) {
 
     const model = getSelectedModel();
 
-    const stream = streamBox.checked;
+    const stream = streamBox.checked && outputFormat.value === "text";
 
     const options = getGenerationSettings();
 
@@ -528,6 +536,7 @@ async function generateResponse(event) {
             body: JSON.stringify({
                 prompt,
                 model: model.id,
+                output_format: outputFormat.value,
                 stream,
                 options
             }),
@@ -760,4 +769,16 @@ for (const control of settingsControls) {
 
 updateSettingsDisplay();
 
+let textStream = streamBox.checked;
+
+function syncFormat() {
+    const json = outputFormat.value === "json";
+    streamBox.disabled = outputFormat.disabled || json;
+    streamBox.checked = !json && textStream;
+    formatNote.hidden = !json;
+}
+
+streamBox.addEventListener("change", () => { textStream = streamBox.checked; });
+outputFormat.addEventListener("change", syncFormat);
+syncFormat();
 loadModels();

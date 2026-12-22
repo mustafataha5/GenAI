@@ -62,6 +62,14 @@
                 </button>
 
             </div>
+            <div class="field-group">
+                <div class="label-row"><label for="output-format">Output format</label></div>
+                <select id="output-format" aria-describedby="format-note">
+                    <option value="text">Text</option>
+                    <option value="json">Customer feedback (JSON)</option>
+                </select>
+                <small id="format-note" hidden>Returns a summary, sentiment (0–100) and reply. Streaming pauses for validation.</small>
+            </div>
             <!-- Generation settings -->
             <section class="settings-panel">
 
